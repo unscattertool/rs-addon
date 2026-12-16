@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Your businesses</h1>
+{% if not clients %}
+<section class="card"><p>No businesses are assigned to your account yet. Contact Unscatter to check your access.</p></section>
+{% endif %}
+<div class="grid">
+{% for c in clients %}
+  <a class="card client" href="{{ url_for('client_page', slug=c.slug) }}">
+    <h2>{{ c.name }}</h2>
+    {% if c.snap %}
+    <p>{{ c.snap.metrics.receivables|money }} receivable · {{ c.snap.metrics.open_order_count|num }} open orders</p>
+    <p class="muted">As of {{ c.snap.asOf|longdate }}</p>
+    {% else %}<p class="muted">Nothing published yet.</p>{% endif %}
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

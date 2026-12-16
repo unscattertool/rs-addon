@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} · {{ page_title }} · {{ title }}{% endblock %}
+
+{% macro table(rows, cols, csv_name, empty="Nothing to show.", limit=None) %}
+  {% if rows %}
+  <div class="scroll"><table>
+    <thead><tr>{% for key, label, kind in cols %}<th class="{{ kind }}">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in (rows[:limit] if limit else rows) %}<tr>
+      {% for key, label, kind in cols %}
+      <td class="{{ kind }}">{% if kind == 'money' %}{{ r[key]|money }}{% elif kind == 'date' %}{{ r[key]|longdate }}{% elif kind == 'month' %}{{ r[key]|ym }}{% elif kind == 'num' %}{{ r[key]|num }}{% else %}{{ r[key] if r[key] is not none else '' }}{% endif %}</td>
+      {% endfor %}
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="tools">{% if limit and rows|length > limit %}Showing {{ limit }} of {{ rows|length }}. {% endif %}<a href="?format=csv&amp;table={{ csv_name }}">Download CSV</a></p>
+  {% else %}<p class="muted">{{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{% block body %}
+<div class="crumbs"><a href="{{ url_for('home') }}">Businesses</a> / {{ c.name }}</div>
+<h1>{{ c.name }}</h1>
+
+{% if not s %}
+<section class="card"><p>Nothing has been published for {{ c.name }} yet. Unscatter publishes from the platform after each data import.</p></section>
+{% else %}
+{% set m = s.metrics %}
+<p class="muted">As of {{ s.asOf|longdate }} · data imported through {{ s.dataThrough|longdate if s.dataThrough else 'the last import' }} · published {{ s.receivedAt|longdate }}</p>
+
+<nav class="tabs">
+  <a href="{{ url_for('client_page', slug=c.slug) }}" {% if not page %}aria-current="page"{% endif %}>Overview</a>
+  {% for key, label in pages.items() %}<a href="{{ url_for('client_section', slug=c.slug, page=key) }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+
+<div class="tiles">
+  <div class="tile"><span>Left to invoice</span><b>{{ m.left_to_invoice|money }}</b><small>{{ m.open_order_count|num }} orders</small></div>
+  <div class="tile"><span>Receivables</span><b>{{ m.receivables|money }}</b></div>
+  <div class="tile"><span>Past due</span><b>{{ m.past_due|money }}</b></div>
+  <div class="tile warn"><span>Over 90 days</span><b>{{ m.over_90|money }}</b></div>
+  <div class="tile"><span>Invoiced, last {{ s.months }} mo</span><b>{{ m.period_invoiced|money }}</b><small>{{ m.period_invoice_count|num }} invoices</small></div>
+</div>
+
+{% if not page %}
+<section class="card"><h2>Ordered vs invoiced</h2>{{ chart|safe }}<p class="legend"><i class="b1"></i>Ordered <i class="b2"></i>Invoiced</p></section>
+<div class="two">
+  <section class="card"><h2>Aging</h2>
+    {{ table(s.aging, [('bucket','Days past due',''),('balance','Balance','money'),('invoices','Invoices','num')], 'aging') }}
+  </section>
+  <section class="card"><h2>Largest balances</h2>
+    {{ table(s.topBalances, [('customer','Customer',''),('balance','Balance','money'),('oldestDaysPastDue','Oldest (days)','num')], 'top-balances', limit=8) }}
+  </section>
+</div>
+
+{% elif page == 'open-orders' %}
+<section class="card"><h2>Open orders</h2>
+  <p class="muted">Order total less its linked invoices. "Still to invoice" and "Partly invoiced" make up Left to invoice. The other rows are marked invoiced at the source: either the invoices came to less than the order (usually a price or discount change) or no invoice is linked ({{ m.invoiced_short_count|num }} orders, {{ m.invoiced_short_amount|money }}).</p>
+  {{ table(s.openOrders, [('order','Order',''),('customer','Customer',''),('reason',"What's left",''),('date','Order date','date'),('daysOpen','Days open','num'),('total','Order total','money'),('invoiced','Invoiced','money'),('left','Left to invoice','money')], 'open-orders', empty='Every order is fully invoiced.') }}
+</section>
+
+{% elif page == 'receivables' %}
+<div class="two">
+  <section class="card"><h2>Aging</h2>
+    {{ table(s.aging, [('bucket','Days past due',''),('balance','Balance','money'),('invoices','Invoices','num')], 'aging') }}
+  </section>
+  <section class="card"><h2>Largest balances</h2>
+    {{ table(s.topBalances, [('customer','Customer',''),('balance','Balance','money'),('invoices','Invoices','num'),('oldestDaysPastDue','Oldest (days)','num')], 'top-balances') }}
+  </section>
+</div>
+<section class="card"><h2>Unpaid invoices</h2>
+  {{ table(s.unpaid, [('invoice','Invoice',''),('customer','Customer',''),('date','Date','date'),('due','Due','date'),('daysPastDue','Days past due','num'),('balance','Balance','money')], 'unpaid', empty='No unpaid invoices.') }}
+</section>
+
+{% elif page == 'trend' %}
+<section class="card"><h2>Ordered vs invoiced by month</h2>{{ chart|safe }}<p class="legend"><i class="b1"></i>Ordered <i class="b2"></i>Invoiced</p>
+  {{ table(s.trend, [('month','Month','month'),('ordered','Ordered','money'),('orders','Orders','num'),('invoiced','Invoiced','money'),('invoices','Invoices','num')], 'trend') }}
+</section>
+<div class="two">
+  <section class="card"><h2>Top customers</h2>
+    {{ table(s.topCustomers, [('customer','Customer',''),('invoiced','Invoiced','money'),('invoices','Invoices','num')], 'top-customers') }}
+  </section>
+  <section class="card"><h2>Top products</h2>
+    {{ table(s.topProducts, [('item','Item',''),('quantity','Qty','num'),('sales','Sales','money')], 'top-products', empty='No item detail was published.') }}
+  </section>
+</div>
+
+{% elif page == 'match' %}
+<section class="card"><h2>Order to invoice</h2>
+  <p>{{ (m.linked_share * 100)|round|int }}% of invoices in the last {{ s.months }} months are linked to a sales order.</p>
+  <h3>Orders with no invoice ({{ m.orders_without_invoice|num }})</h3>
+  {{ table(s.ordersWithoutInvoice, [('order','Order',''),('customer','Customer',''),('status','Status',''),('date','Order date','date'),('total','Order total','money')], 'orders-without-invoice', empty='Every order has an invoice.') }}
+  <h3>Invoices that name an order but aren't linked to it ({{ m.invoices_unlinked_reference|num }})</h3>
+  {{ table(s.invoicesUnlinked, [('invoice','Invoice',''),('customer','Customer',''),('date','Date','date'),('orderNumber','Order number on invoice',''),('total','Total','money')], 'invoices-unlinked', empty='None.') }}
+</section>
+{% endif %}
+{% if s.truncated %}<p class="muted">Long lists were trimmed to the {{ s.rowLimit }} largest rows when published.</p>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+{
+ "portal": "https://portal.unscatterllc.com",
+ "key": "SAME-KEY-THE-GATEWAY-USES-TO-SIGN-RS-TICKETS-(32+ characters)",
+ "codes_dir": "/home/gibstoli/private/sso_codes"
+}

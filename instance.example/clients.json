@@ -1,0 +1,8 @@
+{
+ "clients": {
+  "crs": {
+   "name": "CRS",
+   "push_token_env": "RS_PUSH_TOKEN_CRS"
+  }
+ }
+}

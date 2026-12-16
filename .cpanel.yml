@@ -1,0 +1,13 @@
+# cPanel Git Version Control runs these on "Deploy HEAD Commit".
+# The repository is cloned to ~/repositories/rs-addon; the running app lives in ~/pythonapps/rs-addon.
+# instance/ (users, clients, published data) is never touched by a deploy.
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/gibstoli/pythonapps/rs-addon
+    - /bin/mkdir -p $DEPLOYPATH/rs $DEPLOYPATH/tmp $DEPLOYPATH/instance
+    - /bin/rm -rf $DEPLOYPATH/rs
+    - /bin/cp -R rs $DEPLOYPATH/
+    - /bin/cp passenger_wsgi.py manage.py requirements.txt $DEPLOYPATH/
+    - /bin/chmod 700 $DEPLOYPATH/instance
+    - /bin/touch $DEPLOYPATH/tmp/restart.txt

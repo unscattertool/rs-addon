@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}{{ title }}{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='rs.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('home') }}"><span class="mark">RS</span><span>Retail Sales<small>BY UNSCATTER</small></span></a>
+  {% if user %}
+  <form method="post" action="{{ url_for('logout') }}" class="who">
+    <span>{{ user.name or user.email }}</span>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="link">Sign out</button>
+  </form>
+  {% endif %}
+</header>
+<main class="wrap">
+  {% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash">{{ m }}</p>{% endfor %}{% endwith %}
+  {% block body %}{% endblock %}
+</main>
+<footer class="foot">Retail Sales by Unscatter · Read-only · Numbers as published from the Unscatter platform</footer>
+</body>
+</html>
